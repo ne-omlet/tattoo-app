@@ -1,0 +1,283 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1">
+<title>Тату-салон</title>
+<script src="https://telegram.org/js/telegram-web-app.js"></script>
+<style>
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--tg-theme-bg-color, #111);
+    color: var(--tg-theme-text-color, #fff);
+    padding: 16px;
+  }
+  h1 { text-align: center; font-size: 28px; margin: 24px 0 8px; letter-spacing: 2px; }
+  h2 { font-size: 20px; margin: 8px 0 16px; }
+  .sub { text-align: center; opacity: .7; margin-bottom: 28px; }
+  .screen { display: none; }
+  .screen.active { display: block; }
+  .btn {
+    display: block; width: 100%; padding: 14px; margin: 10px 0;
+    border: none; border-radius: 12px; font-size: 16px; cursor: pointer;
+    background: var(--tg-theme-button-color, #e63946);
+    color: var(--tg-theme-button-text-color, #fff);
+  }
+  .btn.secondary { background: rgba(255,255,255,.1); color: inherit; }
+  .btn:disabled { opacity: .4; }
+  .card {
+    background: rgba(255,255,255,.07); border-radius: 12px;
+    padding: 14px; margin: 8px 0;
+  }
+  .grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; }
+  .grid .item {
+    background: rgba(255,255,255,.07); border: 2px solid transparent;
+    border-radius: 12px; padding: 14px 8px; text-align: center; cursor: pointer;
+  }
+  .grid .item.selected { border-color: var(--tg-theme-button-color, #e63946); }
+  .grid .item.busy { opacity: .25; pointer-events: none; text-decoration: line-through; }
+  .avatar {
+    width: 56px; height: 56px; border-radius: 50%; margin: 0 auto 8px;
+    background: var(--tg-theme-button-color, #e63946);
+    display: flex; align-items: center; justify-content: center;
+    font-size: 24px; font-weight: bold; color: #fff;
+  }
+  .small { font-size: 13px; opacity: .7; }
+  input, textarea, select {
+    width: 100%; padding: 12px; margin: 6px 0 14px;
+    border-radius: 10px; border: 1px solid rgba(255,255,255,.2);
+    background: rgba(255,255,255,.07); color: inherit; font-size: 16px;
+    font-family: inherit;
+  }
+  textarea { min-height: 90px; resize: vertical; }
+  label { font-size: 14px; opacity: .8; }
+  .back { background: none; border: none; color: inherit; opacity: .7; padding: 6px 0; font-size: 15px; cursor: pointer; }
+  .preview { max-width: 100%; border-radius: 12px; margin-bottom: 12px; display: none; }
+  .ok { text-align: center; font-size: 64px; margin: 20px 0; }
+</style>
+</head>
+<body>
+
+<!-- ГЛАВНАЯ -->
+<div id="s-home" class="screen active">
+  <h1>ТАТУ-САЛОН</h1>
+  <div class="sub">Запись на сеанс онлайн</div>
+  <button class="btn" onclick="go('masters')">Записаться</button>
+  <button class="btn secondary" onclick="go('prices')">Узнать цены</button>
+</div>
+
+<!-- ЦЕНЫ -->
+<div id="s-prices" class="screen">
+  <button class="back" onclick="go('home')">← Назад</button>
+  <h2>Цены</h2>
+  <div class="card">Мини-тату (до 5 см) — от 80 €</div>
+  <div class="card">Средняя работа (5–15 см) — от 150 €</div>
+  <div class="card">Крупная работа — индивидуально</div>
+  <div class="card">Перекрытие старого тату — от 120 €</div>
+  <p class="small">Точную цену мастер скажет после обсуждения эскиза.</p>
+  <button class="btn" onclick="go('masters')">Записаться</button>
+</div>
+
+<!-- ВЫБОР МАСТЕРА -->
+<div id="s-masters" class="screen">
+  <button class="back" onclick="go('home')">← Назад</button>
+  <h2>Выберите мастера</h2>
+  <div class="grid" id="masters-grid"></div>
+</div>
+
+<!-- ВЫБОР ДАТЫ И ВРЕМЕНИ -->
+<div id="s-datetime" class="screen">
+  <button class="back" onclick="go('masters')">← Назад</button>
+  <h2 id="dt-title">Дата и время</h2>
+  <div class="small" id="dt-days-info"></div>
+  <br>
+  <label>Дата</label>
+  <div class="grid" id="dates-grid"></div>
+  <br>
+  <label>Время</label>
+  <div class="grid" id="times-grid"></div>
+  <button class="btn" id="dt-next" disabled onclick="go('form')">Далее</button>
+</div>
+
+<!-- ФОРМА -->
+<div id="s-form" class="screen">
+  <button class="back" onclick="go('datetime')">← Назад</button>
+  <h2>Ваши данные</h2>
+  <label>Имя</label>
+  <input id="f-name" placeholder="Как к вам обращаться">
+  <label>Ваш юзернейм в Telegram</label>
+  <input id="f-username" placeholder="@username">
+  <label>Что хотите бить? Опишите идею</label>
+  <textarea id="f-desc" placeholder="Стиль, размер, место на теле..."></textarea>
+  <label>Референс (фото тату, которое хотите)</label>
+  <input type="file" id="f-photo" accept="image/*">
+  <img id="f-preview" class="preview">
+  <label>Когда напомнить о записи?</label>
+  <select id="f-remind">
+    <option value="1440">За сутки</option>
+    <option value="180">За 3 часа</option>
+    <option value="60">За 1 час</option>
+    <option value="0">Не напоминать</option>
+  </select>
+  <button class="btn" id="f-submit" onclick="submitForm()">Подтвердить запись</button>
+</div>
+
+<!-- ПОДТВЕРЖДЕНИЕ -->
+<div id="s-done" class="screen">
+  <div class="ok">✅</div>
+  <h1 style="font-size:22px">Запись подтверждена</h1>
+  <div class="card" id="done-info"></div>
+  <p class="small" style="text-align:center">Мастер свяжется с вами в Telegram, чтобы обсудить детали.</p>
+  <button class="btn secondary" onclick="tg.close()">Закрыть</button>
+</div>
+
+<script>
+const tg = window.Telegram.WebApp;
+tg.ready();
+tg.expand();
+
+// ─── НАСТРОЙКИ: мастера и их рабочие дни (0 = воскресенье, 1 = понедельник ... 6 = суббота) ───
+const MASTERS = [
+  { id: "grisha", name: "Гриша", style: "Реализм",     days: [1, 2, 3, 4, 5] },
+  { id: "misha",  name: "Миша",  style: "Минимализм", days: [1, 3, 5, 6] },
+  { id: "anya",   name: "Аня",   style: "Графика",     days: [2, 3, 4, 6] },
+  { id: "stepa",  name: "Степа",  style: "Леттеринг",   days: [2, 4] }
+];
+const TIMES = ["11:00", "14:00", "17:00"];
+const DAYS_AHEAD = 21;   // на сколько дней вперёд можно записаться
+const DAY_NAMES = ["Вс", "Пн", "Вт", "Ср", "Чт", "Пт", "Сб"];
+const DAY_FULL = ["воскресенье", "понедельник", "вторник", "среду", "четверг", "пятницу", "субботу"];
+
+// Занятые слоты приходят в адресе страницы от бота (параметр busy), формат: мастер|дата|время,...
+const params = new URLSearchParams(location.search);
+const busy = new Set((params.get("busy") || "").split(",").filter(Boolean));
+
+const state = { master: null, date: null, time: null, photo: null };
+
+function go(name) {
+  document.querySelectorAll(".screen").forEach(s => s.classList.remove("active"));
+  document.getElementById("s-" + name).classList.add("active");
+  window.scrollTo(0, 0);
+  if (name === "masters") renderMasters();
+  if (name === "datetime") renderDates();
+}
+
+function renderMasters() {
+  const grid = document.getElementById("masters-grid");
+  grid.innerHTML = "";
+  MASTERS.forEach(m => {
+    const el = document.createElement("div");
+    el.className = "item";
+    const days = m.days.map(d => DAY_NAMES[d]).join(", ");
+    el.innerHTML = `<div class="avatar">${m.name[0]}</div><b>${m.name}</b><div class="small">${m.style}</div><div class="small">${days}</div>`;
+    el.onclick = () => { state.master = m; state.date = null; state.time = null; go("datetime"); };
+    grid.appendChild(el);
+  });
+}
+
+function fmtDate(d) {
+  const y = d.getFullYear();
+  const m = String(d.getMonth() + 1).padStart(2, "0");
+  const day = String(d.getDate()).padStart(2, "0");
+  return `${y}-${m}-${day}`;
+}
+function fmtShort(iso) {
+  const [y, m, d] = iso.split("-");
+  return `${d}.${m}`;
+}
+
+function renderDates() {
+  const m = state.master;
+  document.getElementById("dt-title").textContent = `Мастер ${m.name}`;
+  document.getElementById("dt-days-info").textContent =
+    "Работает: " + m.days.map(d => DAY_FULL[d]).join(", ");
+  const grid = document.getElementById("dates-grid");
+  grid.innerHTML = "";
+  const today = new Date();
+  for (let i = 1; i <= DAYS_AHEAD; i++) {
+    const d = new Date(today.getFullYear(), today.getMonth(), today.getDate() + i);
+    if (!m.days.includes(d.getDay())) continue;   // мастер в этот день не работает
+    const iso = fmtDate(d);
+    const allBusy = TIMES.every(t => busy.has(`${m.id}|${iso}|${t}`));
+    const el = document.createElement("div");
+    el.className = "item" + (allBusy ? " busy" : "") + (state.date === iso ? " selected" : "");
+    el.innerHTML = `<b>${fmtShort(iso)}</b><div class="small">${DAY_NAMES[d.getDay()]}</div>`;
+    el.onclick = () => { state.date = iso; state.time = null; renderDates(); renderTimes(); };
+    grid.appendChild(el);
+  }
+  renderTimes();
+  updateNext();
+}
+
+function renderTimes() {
+  const grid = document.getElementById("times-grid");
+  grid.innerHTML = "";
+  if (!state.date) {
+    grid.innerHTML = '<div class="small">Сначала выберите дату</div>';
+    return;
+  }
+  TIMES.forEach(t => {
+    const isBusy = busy.has(`${state.master.id}|${state.date}|${t}`);
+    const el = document.createElement("div");
+    el.className = "item" + (isBusy ? " busy" : "") + (state.time === t ? " selected" : "");
+    el.textContent = t;
+    el.onclick = () => { state.time = t; renderTimes(); updateNext(); };
+    grid.appendChild(el);
+  });
+}
+
+function updateNext() {
+  document.getElementById("dt-next").disabled = !(state.date && state.time);
+}
+
+document.getElementById("f-photo").addEventListener("change", e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  const img = new Image();
+  const reader = new FileReader();
+  reader.onload = ev => {
+    img.onload = () => {
+      // сжимаем фото, чтобы оно проходило по лимиту Telegram на размер данных
+      const max = 600;
+      const scale = Math.min(1, max / Math.max(img.width, img.height));
+      const c = document.createElement("canvas");
+      c.width = img.width * scale;
+      c.height = img.height * scale;
+      c.getContext("2d").drawImage(img, 0, 0, c.width, c.height);
+      state.photo = c.toDataURL("image/jpeg", 0.6);
+      const p = document.getElementById("f-preview");
+      p.src = state.photo;
+      p.style.display = "block";
+    };
+    img.src = ev.target.result;
+  };
+  reader.readAsDataURL(file);
+});
+
+function submitForm() {
+  const name = document.getElementById("f-name").value.trim();
+  let username = document.getElementById("f-username").value.trim();
+  if (!name || !username) { alert("Заполните имя и юзернейм"); return; }
+  if (!username.startsWith("@")) username = "@" + username;
+  const data = {
+    master_id: state.master.id,
+    master: state.master.name,
+    date: state.date,
+    time: state.time,
+    name: name,
+    username: username,
+    description: document.getElementById("f-desc").value.trim(),
+    remind: parseInt(document.getElementById("f-remind").value),
+    photo: state.photo
+  };
+  document.getElementById("done-info").innerHTML =
+    `Мастер: <b>${data.master}</b><br>Дата: <b>${fmtShort(data.date)}</b><br>Время: <b>${data.time}</b>`;
+  tg.sendData(JSON.stringify(data));   // данные уходят боту, окно закроется автоматически
+}
+
+go("home");
+</script>
+</body>
+</html>
